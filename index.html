@@ -15,6 +15,9 @@
         .overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.95); display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 1000; border-radius: 8px; }
         .hidden { display: none !important; }
 
+        /* 封面圖樣式 */
+        .game-logo { width: 180px; height: 180px; border-radius: 20px; margin-bottom: 15px; box-shadow: 0 0 20px var(--gold); border: 2px solid var(--gold); }
+
         button { background: #333; color: white; border: 1px solid var(--gold); padding: 12px 24px; margin: 8px; border-radius: 25px; cursor: pointer; font-weight: bold; }
         button:active { transform: scale(0.9); background: var(--gold); color: black; }
 
@@ -45,7 +48,8 @@
     <canvas id="gameCanvas" width="480" height="400"></canvas>
 
     <div id="ui-main" class="overlay">
-        <h1 style="color:var(--gold); letter-spacing: 5px;">MARBLE PRO</h1>
+        <img src="bga1.png" alt="Logo" class="game-logo">
+        <h1 style="color:var(--gold); letter-spacing: 5px; margin-top:0;">MARBLE PRO</h1>
         <button onclick="showUI('ui-level')">選擇關卡</button>
         <button onclick="showUI('ui-shop')">球皮商店</button>
         <button onclick="showUI('ui-rank')">排行榜</button>
@@ -128,7 +132,7 @@ let powerups = [];
 let paddleWidth = 90;
 let paddleTimer = null;
 
-/** UI & 排行榜更新 **/
+/** UI & 排行榜 **/
 function showUI(id) {
     document.querySelectorAll('.overlay').forEach(el => el.classList.add('hidden'));
     document.getElementById(id).classList.remove('hidden');
@@ -176,7 +180,7 @@ function quitGame() {
     document.getElementById("pause-trigger").classList.add("hidden");
 }
 
-/** 商店與物品 **/
+/** 商店系統 **/
 function changeShopItem(dir) {
     shopIdx = (shopIdx + dir + shopItems.length) % shopItems.length;
     updateShopDisplay();
@@ -205,7 +209,7 @@ function handleShopAction() {
     const item = shopItems[shopIdx];
     if(unlocked.includes(item.id)) {
         currentSkin = item.id;
-        alert("更換成功！");
+        alert("更裝成功！");
     } else if(money >= item.price) {
         money -= item.price;
         unlocked.push(item.id);
@@ -213,17 +217,19 @@ function handleShopAction() {
         localStorage.setItem("m_money", money);
         document.getElementById("moneyText").innerText = money;
         updateShopDisplay();
-    } else alert("錢不夠喔！");
+    } else alert("金幣不足！");
 }
 
-/** 遊戲物理引擎 **/
+/** 遊戲引擎 **/
 let balls = []; 
 let ballSpeed, paddleX, bricks = [], startTime, currentLvlIdx = 0;
 let rightPress = false, leftPress = false, hue = 0;
 
 function startLevel(idx) {
-    leftPress = false;  // 新增這行
-    rightPress = false; // 新增這行
+    // 修復點：進入時強制重置按鍵狀態
+    leftPress = false;
+    rightPress = false;
+    
     currentLvlIdx = idx;
     hideAllUI();
     gameState = "PLAYING";
@@ -300,8 +306,7 @@ function update() {
                         money += 5;
                         document.getElementById("moneyText").innerText = money;
                         
-                        // 修正掉落機率為 7%
-                        if(Math.random() < 0.07) {
+                        if(Math.random() < 0.05) {
                             powerups.push({
                                 x: b.x + 32,
                                 y: b.y + 10,
@@ -372,15 +377,14 @@ function gameLoop() {
     requestAnimationFrame(gameLoop);
 }
 
-/** 結算系統 **/
 function win() {
     gameState = "MENU";
     let time = ((Date.now() - startTime)/1000).toFixed(2);
     let best = localStorage.getItem(`best_lvl_${currentLvlIdx}`) || 999;
     
     if(parseFloat(time) < parseFloat(best)) {
-        let name = prompt(`傳說級的表現！(${time}秒)\n打破紀錄！請輸入你的大名：`, "神秘人");
-        if(!name) name = "無名大師";
+        let name = prompt(`新紀錄！(${time}秒)\n請留下大名：`, "神秘高手");
+        if(!name) name = "無名英雄";
         localStorage.setItem(`best_lvl_${currentLvlIdx}`, time);
         localStorage.setItem(`best_holder_${currentLvlIdx}`, name);
     } else {
@@ -395,7 +399,7 @@ function win() {
 
 function gameOver() {
     gameState = "MENU";
-    alert("Game Over！");
+    alert("遊戲結束！");
     showUI('ui-main');
 }
 
@@ -407,7 +411,13 @@ function toggleMusic() {
     if(isMuted) bgm.pause(); else if(gameState === "PLAYING") bgm.play();
 }
 
-/** 監聽器修復 **/
+/** 系統事件優化 **/
+// 修復點：視窗失去焦點時強制重置，防止卡死
+window.addEventListener("blur", () => {
+    leftPress = false;
+    rightPress = false;
+});
+
 document.addEventListener("keydown", e => {
     if(e.key.includes("Right")) rightPress = true;
     if(e.key.includes("Left")) leftPress = true;
